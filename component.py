@@ -1,3 +1,4 @@
+import random
 import time
 from tkinter import Canvas, Tk, BOTH
 
@@ -63,6 +64,7 @@ class Cell:
         self.__y1 = -1.0
         self.__y2 = -1.0
         self.__win = win
+        self.visited = False
 
     def draw(self, x1: float, y1: float, x2: float, y2: float) -> None:
         if self.__win is None:
@@ -74,15 +76,27 @@ class Cell:
         if self.has_left_wall:
             line = Line(Point(x1, y1), Point(x1, y2))
             self.__win.draw_line(line)
+        else:
+            line = Line(Point(x1, y1), Point(x1, y2))
+            self.__win.draw_line(line, "white")
         if self.has_top_wall:
             line = Line(Point(x1, y1), Point(x2, y1))
             self.__win.draw_line(line)
+        else:
+            line = Line(Point(x1, y1), Point(x2, y1))
+            self.__win.draw_line(line, "white")
         if self.has_right_wall:
             line = Line(Point(x2, y1), Point(x2, y2))
             self.__win.draw_line(line)
+        else:
+            line = Line(Point(x2, y1), Point(x2, y2))
+            self.__win.draw_line(line, "white")
         if self.has_bottom_wall:
             line = Line(Point(x1, y2), Point(x2, y2))
             self.__win.draw_line(line)
+        else:
+            line = Line(Point(x1, y2), Point(x2, y2))
+            self.__win.draw_line(line, "white")
 
     def draw_move(self, to_cell: "Cell", undo: bool = False) -> None:
         half_length = abs(self.__x2 - self.__x1) // 2
@@ -111,6 +125,7 @@ class Maze:
         cell_size_x: float,
         cell_size_y: float,
         win: Window,
+        seed=None,
     ) -> None:
         self.__x1 = x1
         self.__y1 = y1
@@ -119,8 +134,13 @@ class Maze:
         self.__cell_size_x = cell_size_x
         self.__cell_size_y = cell_size_y
         self.__win = win
+        if seed is not None:
+            random.seed(seed)
         self.__cells = []
         self.__create_cells()
+        self.__break_entrance_and_exit()
+        self.__break_walls_r(0, 0)
+        self.__reset_cells_visited()
 
     def __create_cells(self) -> None:
         for i in range(self.__num_cols):
@@ -144,3 +164,78 @@ class Maze:
     def __animate(self):
         self.__win.redraw()
         time.sleep(0.05)
+
+    def __break_entrance_and_exit(self):
+        self.__cells[0][0].has_top_wall = False
+        self.__draw_cell(0, 0)
+        self.__cells[self.__num_cols - 1][self.__num_rows - 1].has_bottom_wall = False
+        self.__draw_cell(self.__num_cols - 1, self.__num_rows - 1)
+
+    def __break_walls_r(self, i, j):
+        self.__cells[i][j].visited = True
+        while True:
+            dir = []
+
+            if i > 0 and not self.__cells[i - 1][j].visited:
+                dir.append((i - 1, j))
+            if i < self.__num_cols - 1 and not self.__cells[i + 1][j].visited:
+                dir.append((i + 1, j))
+            if j > 0 and not self.__cells[i][j - 1].visited:
+                dir.append((i, j - 1))
+            if j < self.__num_rows - 1 and not self.__cells[i][j + 1].visited:
+                dir.append((i, j + 1))
+
+            if len(dir) == 0:
+                self.__draw_cell(i, j)
+                return
+            ni, nj = random.choice(dir)
+            if ni == i - 1:
+                self.__cells[i][j].has_left_wall = False
+                self.__cells[ni][nj].has_right_wall = False
+            elif ni == i + 1:
+                self.__cells[i][j].has_right_wall = False
+                self.__cells[ni][nj].has_left_wall = False
+            elif nj == j - 1:
+                self.__cells[i][j].has_top_wall = False
+                self.__cells[ni][nj].has_bottom_wall = False
+            elif nj == j + 1:
+                self.__cells[i][j].has_bottom_wall = False
+                self.__cells[ni][nj].has_top_wall = False
+
+            self.__break_walls_r(ni, nj)
+
+    def __reset_cells_visited(self):
+        for i in range(self.__num_cols):
+            for j in range(self.__num_rows):
+                self.__cells[i][j].visited = False
+
+    def __solve_r(self, i, j) -> bool:
+        if i == self.__num_cols - 1 and j == self.__num_rows - 1:
+            return True
+        self.__animate()
+        self.__cells[i][j].visited = True
+        directions = [(0, -1), (0, 1), (-1, 0), (1, 0)]
+        for di, dj in directions:
+            ni = i + di
+            nj = j + dj
+            if ni < 0 or ni >= self.__num_cols or nj < 0 or nj >= self.__num_rows:
+                continue
+            if self.__cells[ni][nj].visited:
+                continue
+            if di == -1 and self.__cells[i][j].has_left_wall:
+                continue
+            if di == 1 and self.__cells[i][j].has_right_wall:
+                continue
+            if dj == -1 and self.__cells[i][j].has_top_wall:
+                continue
+            if dj == 1 and self.__cells[i][j].has_bottom_wall:
+                continue
+
+            self.__cells[i][j].draw_move(self.__cells[ni][nj])
+            if self.__solve_r(ni, nj):
+                return True
+            self.__cells[i][j].draw_move(self.__cells[ni][nj], True)
+        return False
+
+    def solve(self):
+        self.__solve_r(0, 0)
