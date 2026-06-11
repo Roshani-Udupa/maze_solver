@@ -1,20 +1,31 @@
+import time
 from tkinter import Canvas, Tk, BOTH
 
+
 class Point:
-    def __init__(self, x:float, y:float):
+    def __init__(self, x: float, y: float):
         self.x = x
         self.y = y
 
+
 class Line:
-    def __init__(self, point1:Point, point2:Point):
+    def __init__(self, point1: Point, point2: Point):
         self.point1 = point1
         self.point2 = point2
-    
-    def draw(self, canvas:Canvas, fill_color:str="black"):
-        canvas.create_line(self.point1.x, self.point1.y, self.point2.x, self.point2.y, fill=fill_color, width=2)
+
+    def draw(self, canvas: Canvas, fill_color: str = "black"):
+        canvas.create_line(
+            self.point1.x,
+            self.point1.y,
+            self.point2.x,
+            self.point2.y,
+            fill=fill_color,
+            width=2,
+        )
+
 
 class Window:
-    def __init__(self, width:float, height:float):
+    def __init__(self, width: float, height: float):
         self.__width = width
         self.__height = height
         self.__root = Tk()
@@ -23,22 +34,23 @@ class Window:
         self.__canvas.pack(fill=BOTH, expand=1)
         self.running = False
         self.__root.protocol("WM_DELETE_WINDOW", self.close)
-    
+
     def redraw(self):
         self.__root.update_idletasks()
         self.__root.update()
-    
+
     def wait_for_close(self):
         self.running = True
         while self.running:
             self.redraw()
         self.__root.destroy()
-    
+
     def close(self):
         self.running = False
-    
-    def draw_line(self,line:Line, fill_color:str="black"):
+
+    def draw_line(self, line: Line, fill_color: str = "black"):
         line.draw(self.__canvas, fill_color)
+
 
 class Cell:
     def __init__(self, win: Window) -> None:
@@ -87,3 +99,48 @@ class Cell:
 
         line = Line(Point(x_center, y_center), Point(x_center2, y_center2))
         self.__win.draw_line(line, fill_color)
+
+
+class Maze:
+    def __init__(
+        self,
+        x1: int,
+        y1: int,
+        num_rows: int,
+        num_cols: int,
+        cell_size_x: float,
+        cell_size_y: float,
+        win: Window,
+    ) -> None:
+        self.__x1 = x1
+        self.__y1 = y1
+        self.__num_rows = num_rows
+        self.__num_cols = num_cols
+        self.__cell_size_x = cell_size_x
+        self.__cell_size_y = cell_size_y
+        self.__win = win
+        self.__cells = []
+        self.__create_cells()
+
+    def __create_cells(self) -> None:
+        for i in range(self.__num_cols):
+            column = []
+            for j in range(self.__num_rows):
+                column.append(Cell(self.__win))
+            self.__cells.append(column)
+
+        for i in range(self.__num_cols):
+            for j in range(self.__num_rows):
+                self.__draw_cell(i, j)
+
+    def __draw_cell(self, i, j) -> None:
+        x1 = self.__x1 + i * self.__cell_size_x
+        y1 = self.__y1 + j * self.__cell_size_y
+        x2 = x1 + self.__cell_size_x
+        y2 = y1 + self.__cell_size_y
+        self.__cells[i][j].draw(x1, y1, x2, y2)
+        self.__animate()
+
+    def __animate(self):
+        self.__win.redraw()
+        time.sleep(0.05)
